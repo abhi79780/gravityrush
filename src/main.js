@@ -14,5 +14,5 @@ async function bootstrap() {
 }
 
 bootstrap().catch((err) => {
-  console.error('Failed to initialize Gravity Rush:', err);
+  console.error('Failed to initialize GRAVIX:', err);
 });

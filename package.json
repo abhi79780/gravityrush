@@ -1,7 +1,7 @@
 {
-  "name": "gravity-rush",
+  "name": "gravix",
   "version": "1.0.0",
-  "description": "",
+  "description": "GRAVIX — 3D Floating-Island Arcade Ball Runner",
   "main": "index.js",
   "scripts": {
     "dev": "node ./node_modules/vite/bin/vite.js",

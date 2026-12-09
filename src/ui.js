@@ -113,8 +113,7 @@ export class UIManager {
             <circle cx="32" cy="32" r="28" fill="url(#ballCrest)" stroke="#38bdf8" stroke-width="2.5"/>
             <path d="M10 30 Q32 14 54 30" fill="none" stroke="#38bdf8" stroke-width="3"/>
           </svg>
-          <div class="logo-gravity">GRAVITY</div>
-          <div class="logo-rush">RUSH</div>
+          <div class="logo-gravix"><span class="logo-grav">GRAV</span><span class="logo-ix">IX</span></div>
         </div>
 
         <div class="menu-actions">
@@ -404,7 +403,7 @@ export class UIManager {
         <div class="victory-heading">${isFinalVictory ? 'ALL LEVELS<br/>COMPLETE!' : 'LEVEL<br/>COMPLETE!'}</div>
         ${
           isFinalVictory
-            ? '<div style="font-size:15px;font-weight:800;color:#fde047;text-shadow:0 2px 8px rgba(0,0,0,0.6);margin-top:-6px;">You conquered Gravity Rush!</div>'
+            ? '<div style="font-size:15px;font-weight:800;color:#fde047;text-shadow:0 2px 8px rgba(0,0,0,0.6);margin-top:-6px;">You conquered GRAVIX!</div>'
             : ''
         }
 
@@ -601,10 +600,10 @@ export class UIManager {
     modal.className = 'modal-backdrop';
     modal.setAttribute('role', 'dialog');
     modal.setAttribute('aria-modal', 'true');
-    modal.setAttribute('aria-label', 'About Gravity Rush');
+    modal.setAttribute('aria-label', 'About GRAVIX');
     modal.innerHTML = `
       <div class="modal-card">
-        <h2 class="modal-title">ABOUT GRAVITY RUSH</h2>
+        <h2 class="modal-title">ABOUT GRAVIX</h2>
         <div style="font-size:15px;line-height:1.5;color:#cbd5e1;text-align:center;">
           Race your metallic energy sphere across suspended skyways, dodge rotating hammers and moving barriers, collect purple crystals, and conquer all 10 levels!
         </div>

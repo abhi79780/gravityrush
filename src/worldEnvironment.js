@@ -147,16 +147,23 @@ export class WorldEnvironment {
     });
 
     const ringCount = 14;
+    const coneGeo = new THREE.ConeGeometry(1, 1, 5);
+    const instanced = new THREE.InstancedMesh(coneGeo, mountainMat, ringCount);
+    const dummy = new THREE.Object3D();
+
     for (let i = 0; i < ringCount; i++) {
       const angle = (i / ringCount) * Math.PI * 2;
       const dist = 260 + (i % 3) * 35;
       const h = 45 + (i % 4) * 22;
       const r = 34 + (i % 3) * 14;
-      const peak = new THREE.Mesh(new THREE.ConeGeometry(r, h, 5), mountainMat);
-      peak.position.set(Math.cos(angle) * dist, -38 + h * 0.35, Math.sin(angle) * dist - 110);
-      peak.rotation.y = i * 0.9;
-      this.root.add(peak);
+      dummy.position.set(Math.cos(angle) * dist, -38 + h * 0.35, Math.sin(angle) * dist - 110);
+      dummy.rotation.set(0, i * 0.9, 0);
+      dummy.scale.set(r, h, r);
+      dummy.updateMatrix();
+      instanced.setMatrixAt(i, dummy.matrix);
     }
+    instanced.instanceMatrix.needsUpdate = true;
+    this.root.add(instanced);
   }
 
   _buildClouds() {
@@ -170,30 +177,45 @@ export class WorldEnvironment {
       opacity: 0.9,
     });
     const sphereGeo = new THREE.SphereGeometry(1, 10, 8);
+    const puffsData = [];
 
     for (let i = 0; i < 38; i++) {
-      const group = new THREE.Group();
-      const puffs = 3 + Math.floor(Math.random() * 4);
-      for (let p = 0; p < puffs; p++) {
-        const mesh = new THREE.Mesh(sphereGeo, cloudTopMat);
-        const s = 5.5 + Math.random() * 7.5;
-        mesh.scale.set(s * 1.45, s * 0.62, s * 1.1);
-        mesh.position.set((p - puffs / 2) * 5.6, (Math.random() - 0.5) * 2.0, (Math.random() - 0.5) * 4.2);
-        group.add(mesh);
-      }
-
       const angle = (i / 38) * Math.PI * 2;
       const radius = 85 + Math.random() * 145;
-      const y = -28 + Math.random() * 52;
-      group.position.set(Math.cos(angle) * radius, y, Math.sin(angle) * radius - 85);
-      group.userData = {
-        baseX: group.position.x,
-        speed: 0.5 + Math.random() * 0.8,
-        phase: Math.random() * Math.PI * 2,
-      };
-      this.clouds.push(group);
-      this.root.add(group);
+      const baseX = Math.cos(angle) * radius;
+      const baseY = -28 + Math.random() * 52;
+      const baseZ = Math.sin(angle) * radius - 85;
+      const speed = 0.5 + Math.random() * 0.8;
+      const phase = Math.random() * Math.PI * 2;
+      const puffs = 3 + Math.floor(Math.random() * 4);
+
+      for (let p = 0; p < puffs; p++) {
+        const s = 5.5 + Math.random() * 7.5;
+        puffsData.push({
+          baseX: baseX + (p - puffs / 2) * 5.6,
+          y: baseY + (Math.random() - 0.5) * 2.0,
+          z: baseZ + (Math.random() - 0.5) * 4.2,
+          sx: s * 1.45,
+          sy: s * 0.62,
+          sz: s * 1.1,
+          speed,
+          phase,
+        });
+      }
     }
+
+    this.cloudInstanced = new THREE.InstancedMesh(sphereGeo, cloudTopMat, puffsData.length);
+    this.cloudPuffs = puffsData;
+    this._cloudDummy = new THREE.Object3D();
+    for (let i = 0; i < puffsData.length; i++) {
+      const d = puffsData[i];
+      this._cloudDummy.position.set(d.baseX, d.y, d.z);
+      this._cloudDummy.scale.set(d.sx, d.sy, d.sz);
+      this._cloudDummy.updateMatrix();
+      this.cloudInstanced.setMatrixAt(i, this._cloudDummy.matrix);
+    }
+    this.cloudInstanced.instanceMatrix.needsUpdate = true;
+    this.root.add(this.cloudInstanced);
   }
 
   _buildFloatingIslands() {
@@ -236,60 +258,67 @@ export class WorldEnvironment {
       { x: 52, y: 16, z: -250, scale: 1.8, hasWaterfall: false },
     ];
 
+    const rockGeo = new THREE.ConeGeometry(8, 14, 7);
+    const subRockGeo = new THREE.ConeGeometry(4.2, 9, 6);
+    const topGeo = new THREE.CylinderGeometry(8.3, 7.6, 1.8, 9);
+    const moundGeo = new THREE.CylinderGeometry(5.2, 6.4, 0.8, 7);
+    const trunkGeo = new THREE.CylinderGeometry(0.22, 0.34, 1.9, 6);
+    const c1Geo = new THREE.ConeGeometry(1.55, 2.3, 6);
+    const c2Geo = new THREE.ConeGeometry(1.1, 2.0, 6);
+    const shardGeo = new THREE.OctahedronGeometry(0.95, 0);
+    const wfGeo = new THREE.PlaneGeometry(2.5, 22);
+    const splashGeo = new THREE.TorusGeometry(1.5, 0.35, 6, 12);
+
     for (const spec of islandSpecs) {
       const island = new THREE.Group();
 
-      // Main rocky inverted cone + secondary side rock spire
-      const rock = new THREE.Mesh(new THREE.ConeGeometry(8, 14, 7), rockMat);
+      const rock = new THREE.Mesh(rockGeo, rockMat);
       rock.rotation.x = Math.PI;
       rock.position.y = -7;
       island.add(rock);
 
-      const subRock = new THREE.Mesh(new THREE.ConeGeometry(4.2, 9, 6), darkRockMat);
+      const subRock = new THREE.Mesh(subRockGeo, darkRockMat);
       subRock.rotation.x = Math.PI;
       subRock.position.set(-3.6, -5.2, 2.2);
       island.add(subRock);
 
-      // Layered grass cap
-      const top = new THREE.Mesh(new THREE.CylinderGeometry(8.3, 7.6, 1.8, 9), grassMat);
+      const top = new THREE.Mesh(topGeo, grassMat);
       top.position.y = 0.4;
       island.add(top);
 
-      const grassMound = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 6.4, 0.8, 7), grassRimMat);
+      const grassMound = new THREE.Mesh(moundGeo, grassRimMat);
       grassMound.position.set(-1.2, 1.3, -1.0);
       island.add(grassMound);
 
-      // Multi-tier stylized pine trees
       for (let t = 0; t < 3; t++) {
         const tx = (Math.random() - 0.5) * 8.5;
         const tz = (Math.random() - 0.5) * 8.5;
-        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.34, 1.9, 6), trunkMat);
+        const trunk = new THREE.Mesh(trunkGeo, trunkMat);
         trunk.position.set(tx, 2.1, tz);
         island.add(trunk);
 
-        const c1 = new THREE.Mesh(new THREE.ConeGeometry(1.55, 2.3, 6), treeMat);
+        const c1 = new THREE.Mesh(c1Geo, treeMat);
         c1.position.set(tx, 3.3, tz);
         island.add(c1);
 
-        const c2 = new THREE.Mesh(new THREE.ConeGeometry(1.1, 2.0, 6), treeMat);
+        const c2 = new THREE.Mesh(c2Geo, treeMat);
         c2.position.set(tx, 4.5, tz);
         island.add(c2);
       }
 
-      // Small glowing sky crystal accent
-      const shard = new THREE.Mesh(new THREE.OctahedronGeometry(0.95, 0), crystalMat);
+      const shard = new THREE.Mesh(shardGeo, crystalMat);
       shard.scale.set(0.7, 1.6, 0.7);
       shard.position.set(-2.5, 2.5, 2.8);
       island.add(shard);
 
       if (spec.hasWaterfall) {
-        const wf = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 22), waterMat);
+        const wf = new THREE.Mesh(wfGeo, waterMat);
         wf.position.set(4.5, -9.5, 4.5);
         wf.rotation.y = Math.PI / 4;
         island.add(wf);
         this.waterfalls.push(wf);
 
-        const splash = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.35, 6, 12), foamMat);
+        const splash = new THREE.Mesh(splashGeo, foamMat);
         splash.rotation.x = Math.PI / 2;
         splash.position.set(4.5, -20, 4.5);
         island.add(splash);
@@ -355,10 +384,18 @@ export class WorldEnvironment {
       this.sunLight.castShadow = false;
     } else if (quality === 'medium') {
       this.sunLight.castShadow = true;
-      this.sunLight.shadow.mapSize.set(1024, 1024);
+      if (this.sunLight.shadow.mapSize.x !== 1024) {
+        this.sunLight.shadow.mapSize.set(1024, 1024);
+        this.sunLight.shadow.map?.dispose();
+        this.sunLight.shadow.map = null;
+      }
     } else {
       this.sunLight.castShadow = true;
-      this.sunLight.shadow.mapSize.set(2048, 2048);
+      if (this.sunLight.shadow.mapSize.x !== 2048) {
+        this.sunLight.shadow.mapSize.set(2048, 2048);
+        this.sunLight.shadow.map?.dispose();
+        this.sunLight.shadow.map = null;
+      }
     }
   }
 
@@ -369,8 +406,16 @@ export class WorldEnvironment {
       this.sunLight.target.updateMatrixWorld();
     }
 
-    for (const c of this.clouds) {
-      c.position.x = c.userData.baseX + Math.sin(time * 0.08 * c.userData.speed + c.userData.phase) * 8;
+    if (this.cloudInstanced && this.cloudPuffs) {
+      for (let i = 0; i < this.cloudPuffs.length; i++) {
+        const d = this.cloudPuffs[i];
+        const x = d.baseX + Math.sin(time * 0.08 * d.speed + d.phase) * 8;
+        this._cloudDummy.position.set(x, d.y, d.z);
+        this._cloudDummy.scale.set(d.sx, d.sy, d.sz);
+        this._cloudDummy.updateMatrix();
+        this.cloudInstanced.setMatrixAt(i, this._cloudDummy.matrix);
+      }
+      this.cloudInstanced.instanceMatrix.needsUpdate = true;
     }
 
     for (const isl of this.floatingIslands) {

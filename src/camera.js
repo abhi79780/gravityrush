@@ -28,14 +28,6 @@ export class GameCamera {
     this.currentPos.lerp(targetPos, 0.08);
     this.currentLookAt.lerp(targetLook, 0.08);
     this.camera.position.copy(this.currentPos);
-    if (this.shakeTimer > 0) {
-      this.shakeTimer = Math.max(0, this.shakeTimer - dt);
-      const decay = this.shakeTimer / Math.max(0.01, this.shakeDuration);
-      const mag = this.shakeIntensity * decay;
-      this.camera.position.x += (Math.random() - 0.5) * mag;
-      this.camera.position.y += (Math.random() - 0.5) * mag;
-      if (this.shakeTimer === 0) this.shakeIntensity = 0;
-    }
     this.camera.lookAt(this.currentLookAt);
   }
 
@@ -45,31 +37,17 @@ export class GameCamera {
     this.currentPos.lerp(targetPos, 0.04);
     this.currentLookAt.lerp(targetLook, 0.04);
     this.camera.position.copy(this.currentPos);
-    if (this.shakeTimer > 0) {
-      this.shakeTimer = Math.max(0, this.shakeTimer - dt);
-      const decay = this.shakeTimer / Math.max(0.01, this.shakeDuration);
-      const mag = this.shakeIntensity * decay;
-      this.camera.position.x += (Math.random() - 0.5) * mag;
-      this.camera.position.y += (Math.random() - 0.5) * mag;
-      if (this.shakeTimer === 0) this.shakeIntensity = 0;
-    }
     this.camera.lookAt(this.currentLookAt);
   }
 
   snapToGameplay(playerPos) {
+    this.shakeTimer = 0;
+    this.shakeIntensity = 0;
     this.camera.fov = this.baseFov;
     this.camera.updateProjectionMatrix();
     this.currentPos.set(playerPos.x, playerPos.y + 4.4, playerPos.z + 8.5);
     this.currentLookAt.set(playerPos.x, playerPos.y + 0.8, playerPos.z - 8);
     this.camera.position.copy(this.currentPos);
-    if (this.shakeTimer > 0) {
-      this.shakeTimer = Math.max(0, this.shakeTimer - dt);
-      const decay = this.shakeTimer / Math.max(0.01, this.shakeDuration);
-      const mag = this.shakeIntensity * decay;
-      this.camera.position.x += (Math.random() - 0.5) * mag;
-      this.camera.position.y += (Math.random() - 0.5) * mag;
-      if (this.shakeTimer === 0) this.shakeIntensity = 0;
-    }
     this.camera.lookAt(this.currentLookAt);
   }
 

@@ -3,6 +3,15 @@ import { playableSDK } from './playableSDK.js';
 const STORAGE_KEY = 'gravity_rush_save_v1';
 const SAVE_VERSION = 1;
 
+function getDefaultQuality() {
+  if (typeof navigator !== 'undefined') {
+    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+    const lowCores = navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4;
+    if (isMobile || lowCores) return 'medium';
+  }
+  return 'high';
+}
+
 function createDefaultSave() {
   return {
     version: SAVE_VERSION,
@@ -21,7 +30,7 @@ function createDefaultSave() {
       masterVolume: 0.85,
       musicVolume: 0.65,
       sfxVolume: 0.85,
-      quality: 'high',
+      quality: getDefaultQuality(),
       sensitivity: 1.0,
     },
   };

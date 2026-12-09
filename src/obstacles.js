@@ -1,5 +1,19 @@
 import * as THREE from 'three';
-import { eulerToQuat } from './physics.js';
+
+function eulerToQuat(rx, ry, rz) {
+  const c1 = Math.cos(rx / 2);
+  const c2 = Math.cos(ry / 2);
+  const c3 = Math.cos(rz / 2);
+  const s1 = Math.sin(rx / 2);
+  const s2 = Math.sin(ry / 2);
+  const s3 = Math.sin(rz / 2);
+  return {
+    x: s1 * c2 * c3 + c1 * s2 * s3,
+    y: c1 * s2 * c3 - s1 * c2 * s3,
+    z: c1 * c2 * s3 + s1 * s2 * c3,
+    w: c1 * c2 * c3 - s1 * s2 * s3,
+  };
+}
 
 function createHazardTexture() {
   const canvas = document.createElement('canvas');

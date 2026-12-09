@@ -1,10 +1,7 @@
 import * as THREE from 'three';
-import { PhysicsWorld } from './physics.js';
 import { WorldEnvironment } from './worldEnvironment.js';
 import { PlayerBall } from './player.js';
 import { GameCamera } from './camera.js';
-import { LevelManager } from './levelManager.js';
-import { CollisionManager } from './collisionManager.js';
 import { getLevelById } from './levelData.js';
 import { progressionManager } from './progression.js';
 import { saveManager } from './saveManager.js';
@@ -16,11 +13,21 @@ import { UIManager } from './ui.js';
 export class GravityRushGame {
   constructor() {
     this.canvas = document.getElementById('game-canvas');
-    this.renderer = new THREE.WebGLRenderer({
-      canvas: this.canvas,
-      antialias: true,
-      powerPreference: 'high-performance',
-    });
+    try {
+      this.renderer = new THREE.WebGLRenderer({
+        canvas: this.canvas,
+        antialias: true,
+        powerPreference: 'high-performance',
+      });
+    } catch (err) {
+      console.error('[GRAVIX] WebGL initialization failed:', err);
+      const root = document.getElementById('ui-root');
+      if (root) {
+        root.innerHTML =
+          '<div class="modal-backdrop"><div class="modal-card"><h2 class="modal-title">WebGL Unavailable</h2><p style="text-align:center;color:#cbd5e1;font-size:14px;">Please enable WebGL or use a modern browser to play GRAVIX.</p></div></div>';
+      }
+      throw err;
+    }
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -28,11 +35,12 @@ export class GravityRushGame {
 
     this.scene = new THREE.Scene();
     this.gameCamera = new GameCamera(window.innerWidth / window.innerHeight);
-    this.physics = new PhysicsWorld();
+    this.physics = null;
+    this._physicsPromise = null;
     this.worldEnv = new WorldEnvironment(this.scene, this.renderer);
     this.player = new PlayerBall(this.scene);
-    this.levelManager = new LevelManager(this.scene, this.physics);
-    this.collisionManager = new CollisionManager(this.physics);
+    this.levelManager = null;
+    this.collisionManager = null;
     this.audio = audioManager;
 
     this.state = 'MENU'; // MENU | LEVELS | PLAYING | PAUSED | VICTORY
@@ -69,8 +77,29 @@ export class GravityRushGame {
     });
   }
 
+  async ensurePhysics() {
+    if (this.physics) return this.physics;
+    if (!this._physicsPromise) {
+      this._physicsPromise = (async () => {
+        const t0 = performance.now();
+        const [{ PhysicsWorld }, { LevelManager }, { CollisionManager }] = await Promise.all([
+          import('./physics.js'),
+          import('./levelManager.js'),
+          import('./collisionManager.js'),
+        ]);
+        const pw = new PhysicsWorld();
+        await pw.init();
+        this.physics = pw;
+        this.levelManager = new LevelManager(this.scene, this.physics);
+        this.collisionManager = new CollisionManager(this.physics);
+        console.log(`[Perf] Rapier physics initialized in ${Math.round(performance.now() - t0)} ms`);
+        return pw;
+      })();
+    }
+    return this._physicsPromise;
+  }
+
   async init() {
-    await this.physics.init();
     this.applyQualitySettings();
     this.onResize();
 
@@ -110,6 +139,12 @@ export class GravityRushGame {
 
     this._startLoop();
     playableSDK.gameReady();
+
+    // Preload Rapier WASM in the background after Main Menu is interactive
+    const schedulePreload = window.requestIdleCallback || ((cb) => setTimeout(cb, 300));
+    schedulePreload(() => {
+      this.ensurePhysics().catch((err) => console.warn('[Perf] Background physics preload failed:', err));
+    });
   }
 
   applyQualitySettings() {
@@ -165,7 +200,7 @@ export class GravityRushGame {
     this._levelFinished = false;
     progressionManager.resetCurrentRunGems();
     audioManager.setState(AUDIO_STATES.MAIN_MENU);
-    this.levelManager.unload();
+    this.levelManager?.unload();
     this.worldEnv.setMenuMode(true);
     this.player.mesh.visible = true;
     this.ui.showMainMenu();
@@ -173,15 +208,17 @@ export class GravityRushGame {
 
   enterLevelSelect() {
     this.state = 'LEVELS';
-    this.levelManager.unload();
+    this.levelManager?.unload();
     this.worldEnv.setMenuMode(false);
     this.player.mesh.visible = false;
     this.player.trailLine.visible = false;
   }
 
-  startLevel(levelId) {
+  async startLevel(levelId) {
     this.ui.showLoading(`Loading Level ${levelId}...`);
     audioManager.setState(AUDIO_STATES.GAMEPLAY, { levelId });
+
+    await this.ensurePhysics();
 
     setTimeout(() => {
       this.physics.reset();
